@@ -1,10 +1,9 @@
 #!/usr/bin/env python
-"""Interactive webcam smoke test for a Phase 7 temporal checkpoint.
+"""Run Phase 7 corrections on webcam frames from a default MANO seed.
 
-This is a manual-bootstrap test, not an automatic hand detector. Before starting
-the recurrent model, align the simulated open hand to the visible palm using the
-keyboard controls. The model then receives the same five-channel RGB + rendered
-MANO + projected-skeleton input used during training.
+This does not localize a hand in the full frame: the model's crop follows the
+current simulated pose. Tracking starts automatically so the screen contains
+only model-driven articulation, without manual finger controls.
 """
 
 from __future__ import annotations
@@ -112,9 +111,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--width", type=int, default=1280)
     parser.add_argument("--height", type=int, default=720)
     parser.add_argument("--rotate", type=int, choices=(0, 90, 180, 270), default=0,
-                        help="Rotate image and MANO projection together if the raw camera feed needs it.")
+                        help="Rotate image and MANO projection together; O toggles 180 degrees live.")
     parser.add_argument("--mirror", action="store_true",
-                        help="Mirror the camera image horizontally (selfie view).")
+                        help="Mirror the camera image horizontally; M toggles this live.")
     parser.add_argument("--correction-strength", type=float, default=1.0,
                         help=("Scale the model's already confidence-gated correction. "
                               "Default 1.0 matches training evaluation; lower only to damp instability."))
@@ -237,10 +236,10 @@ def draw_camera_overlay(frame: np.ndarray, joints_m: np.ndarray, vertices_m: np.
             cv2.circle(out, tuple(point), 4 if joint_i in (0, 4, 8, 12, 16, 20) else 3,
                        (255, 255, 255), -1, cv2.LINE_AA)
 
-    mode = "TRACKING" if tracking else "ALIGN PRIOR, THEN SPACE"
+    mode = "MODEL TRACKING" if tracking else "MODEL PAUSED"
     cv2.putText(out, f"Phase 7 webcam | {mode} | authority={authority:.2f} | {fps:.1f} FPS",
                 (12, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (40, 255, 80), 2, cv2.LINE_AA)
-    cv2.putText(out, "A/D x  W/S y  +/- depth  J/L yaw  I/K pitch  U/O roll  R reset  Q quit",
+    cv2.putText(out, "SPACE pause  O rotate image+overlay 180  M mirror  R reset  Q quit",
                 (12, out.shape[0] - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.42,
                 (255, 255, 255), 1, cv2.LINE_AA)
     return out
@@ -350,52 +349,6 @@ def finger_curl_target(state: HandState, percentages) -> np.ndarray:
     return np.clip(q, limits.JOINT_LIMITS_LOWER, limits.JOINT_LIMITS_UPPER)
 
 
-def adjust_seed(state: HandState, angles: list[float], key: int) -> bool:
-    """Apply a small manual bootstrap adjustment; return whether changed."""
-    step = 0.01
-    changed = True
-    if key == ord("a"):
-        state.T[0] -= step
-    elif key == ord("d"):
-        state.T[0] += step
-    elif key == ord("w"):
-        state.T[1] -= step
-    elif key == ord("s"):
-        state.T[1] += step
-    elif key in (ord("+"), ord("=")):
-        state.T[2] = max(0.18, state.T[2] - 0.02)
-    elif key in (ord("-"), ord("_")):
-        state.T[2] = min(1.20, state.T[2] + 0.02)
-    elif key == ord("j"):
-        angles[2] -= math.radians(5)
-    elif key == ord("l"):
-        angles[2] += math.radians(5)
-    elif key == ord("i"):
-        angles[1] -= math.radians(5)
-    elif key == ord("k"):
-        angles[1] += math.radians(5)
-    elif key == ord("u"):
-        angles[0] -= math.radians(5)
-    elif key == ord("o"):
-        angles[0] += math.radians(5)
-    elif key in (ord("0"),):
-        state.q[:] = 0.0
-        state.q[5], state.q[13], state.q[17] = np.radians([8.0, -6.0, -14.0])
-    elif key in (ord("1"), ord("2"), ord("3"), ord("4")):
-        finger = int(chr(key)) - 1
-        base = [5, 9, 13, 17][finger]
-        state.q[base + 1:base + 4] = np.clip(
-            state.q[base + 1:base + 4] + math.radians(10), 0.0, math.radians(95)
-        )
-    elif key == ord("t"):
-        state.q[1:5] = np.clip(state.q[1:5] + math.radians(10), 0.0, math.radians(95))
-    else:
-        changed = False
-    if changed and key in tuple(map(ord, "jlikuo")):
-        state.R = coord.euler_to_quaternion(*angles)
-    return changed
-
-
 def main() -> None:
     args = parse_args()
     if not 0.0 <= args.correction_strength <= 1.0:
@@ -407,8 +360,7 @@ def main() -> None:
         raise FileNotFoundError(f"MANO model file not found: {mano_path}")
 
     payload, model, biometrics, image_size = load_tracker(checkpoint_path, device)
-    state, angles_tuple = make_seed(args.depth)
-    angles = list(angles_tuple)
+    state, _ = make_seed(args.depth)
     tracker = PersistentHandTracker(model, state)
 
     backend = cv2.CAP_DSHOW if sys.platform.startswith("win") else cv2.CAP_ANY
@@ -441,7 +393,7 @@ def main() -> None:
         output_size=image_size, crop_margin=1.6,
     )
 
-    tracking = False
+    tracking = True
     authority = 0.0
     last_time = time.perf_counter()
     fps_ema = 0.0
@@ -451,21 +403,14 @@ def main() -> None:
     applied_joint_rms_deg = 0.0
     window_name = "Phase 7 trained model — webcam smoke test"
     cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
-    controls_window = "MANUAL finger controls - moving a slider pauses the model"
-    cv2.namedWindow(controls_window, cv2.WINDOW_NORMAL)
-    cv2.resizeWindow(controls_window, 520, 300)
-    finger_names = ("Thumb", "Index", "Middle", "Ring", "Pinky")
-    for name in finger_names:
-        cv2.createTrackbar(name, controls_window, 0, 100, lambda value: None)
-    last_curls = (0, 0, 0, 0, 0)
-    manual_target = None
     print(f"Checkpoint: {checkpoint_path}")
     print(f"Device: {device}; model input: {image_size}x{image_size}; camera output: {width}x{height}; focal~{focal:.1f}px")
     if width < args.width or height < args.height:
         print(f"[WARN] Camera returned {width}x{height}, below requested {args.width}x{args.height}.")
     print(f"Camera transform: rotate={args.rotate} degrees; mirror={args.mirror}; correction strength={args.correction_strength:.2f}")
-    print("Align the green skeleton over an open palm facing the camera, fingers up; press SPACE to start.")
-    print("Finger sliders demonstrate MANUAL articulation. SPACE toggles learned corrections; R resets.")
+    print("Model corrections start automatically from the default open-hand seed.")
+    print("SPACE pauses/resumes; O rotates image+overlay 180 degrees; M toggles mirror; R resets; Q quits.")
+    print("This checkpoint has no full-frame hand locator; if its seed crop misses your hand, it cannot recover reliably.")
     panel_width = 520
 
     try:
@@ -481,19 +426,6 @@ def main() -> None:
             last_time = now
             fps = 1.0 / actual_dt
             fps_ema = fps if fps_ema == 0.0 else 0.90 * fps_ema + 0.10 * fps
-
-            curls = tuple(cv2.getTrackbarPos(name, controls_window) for name in finger_names)
-            if curls != last_curls:
-                manual_target = finger_curl_target(state, curls)
-                last_curls = curls
-                tracking = False
-                authority = 0.0
-            if manual_target is not None and not tracking:
-                state.q += (1.0 - math.exp(-actual_dt / 0.08)) * (manual_target - state.q)
-                state.V[:] = 0.0
-                state.omega[:] = 0.0
-                state.qdot[:] = 0.0
-                tracker.reset(state)
 
             crop, _ = renderer(frame, state)
             crop_finished = time.perf_counter()
@@ -529,7 +461,7 @@ def main() -> None:
                 frame, joints_m, vertices_m, faces, renderer,
                 tracking, authority, fps_ema,
             )
-            cv2.putText(camera_view, "MODEL CORRECTION" if tracking else "MANUAL POSE / ALIGNMENT",
+            cv2.putText(camera_view, "MODEL TRACKING" if tracking else "MODEL PAUSED",
                         (12, 49), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
                         (0, 210, 255), 2, cv2.LINE_AA)
             cv2.putText(
@@ -577,26 +509,29 @@ def main() -> None:
                 break
             if key == ord(" "):
                 tracking = not tracking
-                manual_target = None
                 tracker.reset(state)
-                print("Model corrections active." if tracking else "Model paused; manual pose controls active.")
+                print("Model corrections resumed." if tracking else "Model corrections paused.")
                 continue
             if key == ord("r"):
-                state, angles_tuple = make_seed(args.depth)
-                angles = list(angles_tuple)
+                state, _ = make_seed(args.depth)
                 tracker.reset(state)
-                tracking = False
+                tracking = True
                 authority = 0.0
-                manual_target = None
-                for name in finger_names:
-                    cv2.setTrackbarPos(name, controls_window, 0)
-                last_curls = (0, 0, 0, 0, 0)
+                applied_translation_mm = 0.0
+                applied_joint_rms_deg = 0.0
                 continue
-            if adjust_seed(state, angles, key):
-                tracking = False
-                authority = 0.0
-                manual_target = None
+            if key == ord("o"):
+                args.rotate = (args.rotate + 180) % 360
+                renderer.rotation = args.rotate
                 tracker.reset(state)
+                print(f"Camera image and MANO projection rotated {args.rotate} degrees.")
+                continue
+            if key == ord("m"):
+                args.mirror = not args.mirror
+                renderer.mirror = args.mirror
+                tracker.reset(state)
+                print(f"Camera mirror {'enabled' if args.mirror else 'disabled'}.")
+                continue
     finally:
         cap.release()
         cv2.destroyAllWindows()

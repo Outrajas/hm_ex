@@ -112,3 +112,20 @@ hand locator. Its input crop follows the current simulated pose. Thus the
 checkpoint is still not established as a reliable hands-off webcam tracker;
 this change only makes its learned corrections visible at full trained
 strength and removes the display's one-frame pose lag.
+
+## Follow-up control/orientation correction — 2026-11-03
+
+Removed the manual finger sliders and manual pose-adjustment hotkeys from the
+webcam run. Corrections start automatically from the default open-hand seed;
+SPACE only pauses/resumes the model. O rotates the camera image and projected
+MANO overlay together by 180 degrees, and M toggles a paired horizontal mirror.
+Both controls reset recurrent context so the GRU does not mix frames from two
+different image orientations. The default raw camera orientation remains
+unmodified. The seed has fingers pointed toward image-up under the repository's
+camera convention (positive camera Y projects down in OpenCV).
+
+These controls fix orientation selection and remove the misleading manual
+finger-tracking UI. They do not add hand localization. If the default seed crop
+does not cover the user's hand, the current model has no full-frame mechanism to
+find or reacquire it; a real hands-off tracker needs an image-based initializer
+or a model trained for full-frame localization.

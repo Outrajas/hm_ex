@@ -1,5 +1,7 @@
 # GSFT live webcam demo: earliest credible path
 
+The project-wide priorities and research gates are in [GSFT_PROJECT_DIRECTION.md](GSFT_PROJECT_DIRECTION.md).
+
 **Planning estimate (2026-12-08):** With uninterrupted access to the target CPU, webcam, frozen frontend checkpoint and licensed MANO assets, a controlled **single-hand visual webcam demo** is plausible in **5–8 focused workdays**. A camera window with 2D landmarks and honest state-age display can likely be assembled in **2–3 days**. These are estimates, not achieved results or guaranteed dates. A smooth, accurate, model-governed GSFT tracker has **no defensible completion date yet** because the frozen geometric fit takes roughly 0.5–0.6 seconds per call and the fast learned updater failed the accuracy comparison.
 
 ## What the first demo may claim

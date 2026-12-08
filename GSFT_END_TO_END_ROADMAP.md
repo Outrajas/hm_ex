@@ -1,5 +1,7 @@
 # GSFT: CPU hand tracking to live MANO rendering
 
+For the current execution order and the distinction between the first visual webcam demo and the validated GSFT tracker, use [GSFT_PROJECT_DIRECTION.md](GSFT_PROJECT_DIRECTION.md).
+
 ## Final goal
 
 From an ordinary RGB camera, detect and reacquire a hand, estimate a temporally stable camera-space 3D MANO state, render its mesh over the current video, and publish the state/mesh through a small local API. Run the whole pipeline on CPU at a useful live rate. Accuracy and speed must be measured together on the same hardware, frames, masks, initialization, and latency definition.

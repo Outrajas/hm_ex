@@ -1,6 +1,6 @@
 # GSFT M2F: frozen palm-roll confirmation on subject 07
 
-**Reported result:** 2026-12-07. The numerical outcome below was supplied in the project result update; the scored CSVs and state files were not available in this local checkout for an independent rescore. The local pre-outcome selection manifest and runner were inspected, including verification that the manifest SHA-256 matches the value pinned in the runner.
+**Reported result:** 2026-12-07. On 2026-12-08, a separate read-only check recomputed the means and exceedance counts from the Drive scored CSV's 1,766 paired rows and found them consistent with the report. The sequence bootstrap interval was not independently recomputed. The scored CSV and state files are not available in this local checkout. The local pre-outcome selection manifest and runner were inspected, including verification that the manifest SHA-256 matches the value pinned in the runner.
 
 ## Question and design
 
@@ -24,10 +24,18 @@ The reported CPU run scheduled 32 streams and 2,352 frames. MediaPipe detector a
 
 All eight sequence means improved on absolute and root-relative MPJPE, and gains were positive in all four camera views. The reported sequence-cluster bootstrap 95% interval for the pooled absolute-MPJPE gain was **72.12–139.78 mm**. These comparisons are within M2F's paired frames; raw M2F and M2E aggregate levels should not be interpreted as a controlled between-cohort improvement.
 
-The geometric fit reportedly took **489.54 ms median** and **757.97 ms P95**, about two updates/s at the median before the rest of the capture-to-display pipeline. The P95 remains 718.56 mm, maximum 1,012.13 mm, and 315 scored treatment frames exceed 500 mm. Improvement during observation gaps does not establish dependable reacquisition or hand identity.
+The geometric fit reportedly took **489.54 ms median** and **757.97 ms P95** across timed fit calls, about two updates/s at the median before the rest of the capture-to-display pipeline. The separate **497.97 ms** figure is the P95 of per-stream median fit times; it is not the per-call P95. Absolute-MPJPE P95 remains 718.56 mm, maximum 1,012.13 mm, and 315 scored treatment frames exceed 500 mm. Improvement during observation gaps does not establish dependable reacquisition or hand identity.
+
+## Independent tail audit
+
+The read-only CSV check found that **263 of the 315 treatment frames above 500 mm had a selected observation** and 52 were in observation gaps. Gaps matter, but most high-error frames in this tail had observations available.
+
+All five frames above 1,000 mm are in stream `20200928_143606 / 932122060857`. Its first scored frame is already at **790 mm** absolute error with a reported **+761 mm signed Z residual**. The treatment exceeds 1,000 mm at rollout offset 16 and peaks at 1,012 mm at offset 17. Its only scored-rollout observation gap is at offset 11. At offsets 13–23, all 11 frames have observations, mean absolute error is about **995 mm**, signed Z residual stays near **+810 to +807 mm**, and GT reprojection rises from roughly **105 to 253 px**. The initial depth error precedes the gap; recursion alone cannot explain its origin. The near-constant Z residual despite available observations is a diagnostic clue, not proof of a particular solver defect.
+
+Two other high-error streams are gap-heavy: one has 57/57 scored frames above 500 mm with 24 gap frames, and another 55/55 with 26 gap frames. Their observed frames are also high error. The tail therefore contains at least a severe initial/global-depth pattern and gap-associated stale-state patterns. These categories need state and image inspection before changing an update rule.
 
 ## Decision
 
 M2F supports the fixed palm-roll rule as the **current subject-07 development solver baseline** under this camera-only, fixed-shape protocol. It resolves the specific M2E concern that the side rule was chosen on the same sequence cohort, while retaining the limits of one development subject and the frozen CNN checkpoint's earlier selection history. It does not validate unseen-subject generalization, two-hand tracking, a reliable autonomous tracker, or live CPU inference.
 
-Keep subjects 08–09 sealed until the entire system and evaluation protocol are frozen. The next engineering work is to explain and reduce the remaining global-state error tail and replace or sharply reduce the roughly half-second geometric fit. Measure the full capture-to-display pipeline on the target CPU before claiming a live rate.
+Keep subjects 08–09 sealed until the entire system and evaluation protocol are frozen. Follow the [bounded M2G diagnostic](M2G_DEPTH_AND_FIT_PROFILE_PROTOCOL.md): inspect the worst stream's saved states and frame-matched MANO overlay, then profile unchanged `fit_weighted` calls on a fixed input set with output-parity checks. Only after that evidence should a new update rule or solver optimization be proposed. Measure the full capture-to-display pipeline on the target CPU before claiming a live rate.

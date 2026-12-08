@@ -6,5 +6,6 @@ This repository contains the prototype hand-state/rendering code and research ex
 - [End-to-end roadmap](GSFT_END_TO_END_ROADMAP.md): architecture, milestones and CPU latency gates.
 - [M2E report](GSFT_M2E_OBSERVATION_FRONTEND_REPAIR_REPORT.md): fresh CNN observation repair and exploratory palm-roll replay.
 - [M2F result](GSFT_M2F_FROZEN_CONFIRMATION_RESULT.md): frozen palm-roll confirmation on a separate subject-07 sequence cohort, with remaining accuracy and speed limits.
+- [M2G diagnostic protocol](M2G_DEPTH_AND_FIT_PROFILE_PROTOCOL.md): inspect the severe initial depth error and profile the unchanged geometric fit.
 
 Large datasets, trained weights, cached observations and some historical reports live outside Git. Subjects 08–09 are reserved for a later frozen evaluation.

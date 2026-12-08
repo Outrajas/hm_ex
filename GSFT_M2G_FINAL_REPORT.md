@@ -1,5 +1,7 @@
 # GSFT M2G — Final saved-state depth audit and unchanged-fit profile
 
+**Decoder recheck (2026-12-08):** The saved-state metric mismatch described below is resolved. M2F fixes MANO side at initialization and archives `side_id` with each state; the original M2G check incorrectly chose side from each frame label, defaulting blank labels to right. A CPU decoder-only recheck using archived `side_id` matches M2F on **486/486 rows**, with maximum difference **1.14×10⁻¹³ mm**. Applying the old frame-side rule reproduces the 118 rows >1 mm (115 >10 mm; maximum 195.92 mm). The earlier decoder-parity caveat and provisional language below document the original run and are superseded by this recheck. No tracking, solver, detector, CNN, or state replay changed. See [recheck CSV](https://drive.google.com/file/d/18uVDHDneI2hIJgRG6rTbJPqJd5Pu5FW5/view) and [summary JSON](https://drive.google.com/file/d/11bkr0QjHsAXQOzdvtQ-JZ7GC8ccKGVhv/view).
+
 **Run status:** completed successfully on CPU. The Colab runtime was disconnected after completion.
 
 **Interpretation status:** the requested audit and fit profile are complete. The saved-state decoder check matches exactly in two streams but has a material unresolved mismatch in two gap-heavy streams; comparisons from those two streams are reported as provisional.

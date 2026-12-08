@@ -135,8 +135,8 @@ Each cycle changes one hypothesis, states the expected gain, uses the same CPU a
 ## Immediate work queue
 
 1. Completed: reuse the M1 packet schema and exact MANO decoder for saved-state MANO replay.
-2. M2G saved-state audit and fit profile are complete. Resolve the decoder metric mismatch in the two gap-heavy streams using saved-state side semantics, then rerun only the decoder comparison. The initial worst-stream state already has +761.49 mm signed-Z error; the unchanged fit has 578 ms median CPU latency, with Jacobian construction dominating. See `GSFT_M2G_FINAL_REPORT.md`. Keep GT side metadata out of inference and subjects 08–09 sealed.
-3. Instrument the recorded-video viewer with source-frame IDs and real monotonic timestamps using `pipeline_metrics.py`; measure fresh pose rate and age, not studio FPS or nominal AVI FPS.
+2. M2G saved-state audit, fit profile, and decoder-side recheck are complete. The original parity mismatch was a decoder bug: saved M2F states use one side fixed at initialization, while the M2G check changed side per frame and defaulted blank labels to right. Re-decoding with archived `side_id` matches M2F on all 486 rows to floating-point precision; no state or solver rerun was needed. The initial worst-stream state already has +761.49 mm signed-Z error; the unchanged fit has 578 ms median CPU latency, with Jacobian construction dominating. See `GSFT_M2G_FINAL_REPORT.md` and the linked Drive recheck artifacts. Keep GT side metadata out of inference and subjects 08–09 sealed.
+3. Follow `LIVE_WEBCAM_DEMO_PLAN.md`: first build the frame-matched live capture/2D visual shell and state-age API, then integrate an honestly labeled MANO visual baseline. Instrument source-frame IDs and real monotonic timestamps using `pipeline_metrics.py`; measure fresh pose rate and age, not studio FPS or nominal AVI FPS.
 4. Run the controlled V7.4B prior perturbation study before another training run.
 
 ## Sources

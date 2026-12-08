@@ -134,8 +134,8 @@ Each cycle changes one hypothesis, states the expected gain, uses the same CPU a
 
 ## Immediate work queue
 
-1. Reuse the M1 packet schema and exact MANO decoder; check a few post-seed frames against independently saved scoring joints when available.
-2. Run `M2G_DEPTH_AND_FIT_PROFILE_PROTOCOL.md`: trace the already-severe initial depth error and observed-update behavior in the worst M2F stream, compare gap-heavy streams, and profile frozen fit calls with output parity. Audit the root-rotation scoring convention before comparing it across runs. Keep GT side metadata out of inference and subjects 08–09 sealed.
+1. Completed: reuse the M1 packet schema and exact MANO decoder for saved-state MANO replay.
+2. M2G saved-state audit and fit profile are complete. Resolve the decoder metric mismatch in the two gap-heavy streams using saved-state side semantics, then rerun only the decoder comparison. The initial worst-stream state already has +761.49 mm signed-Z error; the unchanged fit has 578 ms median CPU latency, with Jacobian construction dominating. See `GSFT_M2G_FINAL_REPORT.md`. Keep GT side metadata out of inference and subjects 08–09 sealed.
 3. Instrument the recorded-video viewer with source-frame IDs and real monotonic timestamps using `pipeline_metrics.py`; measure fresh pose rate and age, not studio FPS or nominal AVI FPS.
 4. Run the controlled V7.4B prior perturbation study before another training run.
 
